@@ -7,6 +7,7 @@ listar_tarefas e imprime no stdout UM unico envelope JSON (e nada mais).
 import asyncio
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
@@ -38,10 +39,13 @@ def _extrair(resultado):
     return itens
 
 
-async def main() -> dict:
+async def main(errlog) -> dict:
     # sys.executable: usa o mesmo Python (com mcp e httpx instalados) para o server.
     params = StdioServerParameters(command=sys.executable, args=[str(SERVIDOR)])
-    async with stdio_client(params) as (read, write):
+    # errlog: os logs do server (stderr) vao para um arquivo temporario, e nao
+    # para o terminal. O autograde junta stdout e stderr; qualquer log extra
+    # depois do JSON invalida o envelope.
+    async with stdio_client(params, errlog=errlog) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
 
@@ -64,4 +68,12 @@ async def main() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(asyncio.run(main()), ensure_ascii=False))
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as log_servidor:
+        try:
+            envelope = asyncio.run(main(log_servidor))
+        except BaseException:
+            # So em caso de falha: mostra o log do server para facilitar o diagnostico.
+            log_servidor.seek(0)
+            sys.stderr.write(log_servidor.read())
+            raise
+    print(json.dumps(envelope, ensure_ascii=False))

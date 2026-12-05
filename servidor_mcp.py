@@ -8,7 +8,13 @@ Nao imprime nada no stdout: no transporte stdio, o stdout e o canal do
 protocolo MCP.
 """
 
+import logging
+
 import httpx
+
+# Silencia os logs informativos ("HTTP Request: ...", "Processing request ...").
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("mcp").setLevel(logging.WARNING)
 
 try:  # SDK mcp 1.x (versao usada no tutorial)
     from mcp.server.fastmcp import FastMCP
